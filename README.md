@@ -28,6 +28,26 @@ Alles Workshop-Relevante steht in **`config/launchpad.config.js`**:
 | Bereiche (Tabs), Abschnitte, Kacheln | `customers.<id>.spaces[].sections[].tiles[]` |
 | Begrüßung des AI-Assistenten | `customers.<id>.assistant` |
 
+### Direkt im Browser bearbeiten
+
+Auf der Startseite oben rechts **Bearbeiten** wählen. Im Bearbeitungsmodus lassen sich:
+
+- Kacheln hinzufügen, bearbeiten (Titel, Untertitel, Icon, Kennzahl, Reifegrad, AI-Kennzeichnung,
+  Ziel-App, Beschreibung …), duplizieren, ausblenden und löschen – mit Live-Vorschau
+- Kacheln per Drag & Drop sortieren und zwischen Abschnitten verschieben
+- Abschnitte und Bereiche anlegen, umbenennen, sortieren und löschen
+- Kunde, System, Benutzer und AI-Assistent anpassen (**Kunde & System**) oder einen neuen Kunden anlegen
+
+Änderungen werden pro Kunde im Browser (localStorage) gespeichert und gelten nur dort.
+Damit sie dauerhaft und für alle gelten: **Exportieren** lädt eine fertige
+`launchpad.config.js` herunter, die die Datei im Ordner `config/` ersetzt.
+**Importieren** liest eine solche Datei wieder ein (z. B. um einen Workshop-Stand weiterzugeben),
+**Zurücksetzen** verwirft die Browser-Änderungen.
+
+![Bearbeitungsmodus](docs/bearbeiten.png)
+
+### Kundenprofile
+
 Mehrere Kundenprofile sind möglich. Wechseln über das Benutzermenü (Avatar oben rechts)
 oder per URL: `index.html?kunde=nordstrom`.
 
@@ -56,7 +76,8 @@ Konfidenz, Befund, Empfehlung, Übernehmen/Ablehnen mit Feedback).
 index.html                     Launchpad
 config/launchpad.config.js     Kunden, Systeme, Kacheln
 assets/css/fiori.css           Theme (Horizon-ähnlich)
-assets/js/shell.js             Shell Bar, Benutzermenü, AI-Assistent, Dialog, Toast
+assets/js/shell.js             Shell Bar, Benutzermenü, AI-Assistent, Dialog, Toast, Speicherung
+assets/js/launchpad.js         Launchpad-Darstellung und Bearbeitungsmodus
 assets/js/icons.js             Icons
 apps/_vorlage/                 Vorlage für neue Use Cases
 apps/platzhalter/              Platzhalter für Kacheln ohne App
