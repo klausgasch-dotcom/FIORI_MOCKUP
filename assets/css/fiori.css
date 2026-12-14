@@ -263,3 +263,25 @@ button { font-family: inherit; }
 .iconpicker button.selected { background: var(--brand); color: #fff; }
 .field-error { color: var(--error); font-size: .75rem; margin-top: .25rem; }
 @media (max-width: 48rem) { .tile-editor { grid-template-columns: 1fr; } .form, .form fieldset { grid-template-columns: 1fr; } }
+
+/* ==========================================================
+   Agenten-Bausteine: Ablaufprotokoll (Timeline)
+   <ol class="timeline">
+     <li class="timeline__step timeline__step--done">  <b>Titel</b><span>Details</span></li>
+     <li class="timeline__step timeline__step--running">…</li>
+     <li class="timeline__step timeline__step--wait">…</li>   (wartet auf Freigabe)
+     <li class="timeline__step timeline__step--error">…</li>
+   </ol>
+   ========================================================== */
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline__step { position: relative; padding: 0 0 1rem 1.75rem; }
+.timeline__step::before { content: ""; position: absolute; left: .3125rem; top: .25rem; width: .75rem; height: .75rem; border-radius: 50%; background: #a9b4be; box-shadow: 0 0 0 .1875rem var(--surface); }
+.timeline__step::after { content: ""; position: absolute; left: .6875rem; top: 1.125rem; bottom: .125rem; width: 1px; background: var(--border); }
+.timeline__step:last-child::after { display: none; }
+.timeline__step b { display: block; }
+.timeline__step span { display: block; color: var(--text-muted); font-size: .8125rem; margin-top: .125rem; }
+.timeline__step--done::before { background: var(--good); }
+.timeline__step--running::before { background: var(--ai); animation: flp-pulse 1.2s infinite; }
+.timeline__step--wait::before { background: var(--critical); }
+.timeline__step--error::before { background: var(--error); }
+@keyframes flp-pulse { 50% { box-shadow: 0 0 0 .375rem var(--ai-bg); } }

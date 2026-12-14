@@ -59,7 +59,14 @@ Kacheln ohne `url` öffnen automatisch eine Platzhalter-Seite mit der `descripti
 
 Verfügbare Icons: `assets/js/icons.js` (Auszug aus [Lucide](https://lucide.dev), ISC-Lizenz).
 
-## Neuen AI-Use-Case anlegen
+## Neuen Agenten mit Claude Code anlegen
+
+Im Repo liegt der Skill **`/agent-anlegen`** (`.claude/skills/agent-anlegen`). Er führt ein kurzes
+Interview (Business Context, Intent, Beispieldaten, Interaktion, Guardrails), schreibt einen
+Agenten-Steckbrief (`apps/<id>/AGENT.md`) und baut daraus App und Kachel. Workshop-Notizen
+oder Beispieldateien können direkt mitgegeben werden.
+
+## Neuen AI-Use-Case von Hand anlegen
 
 1. `apps/_vorlage` nach `apps/<mein-use-case>` kopieren.
 2. In der Konfiguration bei der Kachel `url: "apps/<mein-use-case>/index.html"` setzen.
@@ -84,6 +91,7 @@ assets/js/icons.js             Icons
 apps/_vorlage/                 Vorlage für neue Use Cases
 apps/platzhalter/              Platzhalter für Kacheln ohne App
 apps/rechnungspruefung/        Beispiel-Use-Case
+.claude/skills/agent-anlegen/  Skill zum Anlegen neuer Agenten
 ```
 
 ## Hinweis
