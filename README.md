@@ -8,7 +8,9 @@ Reines HTML/CSS/JavaScript: kein Build, keine Installation, keine Internetverbin
 
 ## Starten
 
-`index.html` im Browser öffnen (Doppelklick genügt). Optional mit lokalem Server:
+**Online:** https://klausgasch-dotcom.github.io/FIORI_MOCKUP/ (wird bei jedem Push automatisch aktualisiert)
+
+Lokal: `index.html` im Browser öffnen (Doppelklick genügt). Optional mit lokalem Server:
 
 ```bash
 python3 -m http.server 8080
