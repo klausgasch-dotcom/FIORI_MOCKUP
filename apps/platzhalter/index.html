@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>App</title>
+  <link rel="stylesheet" href="../../assets/css/fiori.css">
+</head>
+<body>
+  <!-- Platzhalter für Kacheln ohne eigene App (kein "url" in der Konfiguration) -->
+  <div id="app"></div>
+  <script src="../../config/launchpad.config.js"></script>
+  <script src="../../assets/js/icons.js"></script>
+  <script src="../../assets/js/shell.js"></script>
+  <script>
+    const { icon, esc } = FLP;
+    const t = FLP.findTile(new URLSearchParams(location.search).get("app")) || { title: "Unbekannte App", icon: "circle-help" };
+    FLP.initShell({ root: "../../", appTitle: t.title });
+    const labels = { idee: "Idee", mockup: "Mock-up", mvp: "MVP", live: "Live" };
+    document.getElementById("app").innerHTML = `
+      <div class="dynpage__header">
+        <div class="breadcrumb">${esc(t.space || "")}${t.section ? " / " + esc(t.section) : ""}</div>
+        <div class="dynpage__titlebar"><h1 class="dynpage__title">${esc(t.title)}</h1>
+          ${t.ai ? `<span class="tag tag--ai">${icon("sparkles")} AI-Use-Case</span>` : ""}
+          ${t.status ? `<span class="maturity maturity--${esc(t.status)}">${labels[t.status] || esc(t.status)}</span>` : ""}</div>
+        ${t.subtitle ? `<div style="color:var(--text-muted);margin-top:.25rem">${esc(t.subtitle)}</div>` : ""}
+      </div>
+      <div class="dynpage__content">
+        <div class="card"><div class="illustrated">
+          ${icon(t.icon || "sparkles", "illustrated__icon")}
+          <h2>Diese App ist noch in Vorbereitung</h2>
+          <p style="max-width:36rem;margin:0 auto 1.5rem">${esc(t.description || "Für diese Kachel ist noch kein Mock-up hinterlegt.")}</p>
+          <button class="btn btn--emph" onclick="history.back()">Zurück zur Startseite</button>
+        </div></div>
+      </div>`;
+  </script>
+</body>
+</html>

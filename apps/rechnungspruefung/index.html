@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Eingangsrechnungen prüfen</title>
+  <link rel="stylesheet" href="../../assets/css/fiori.css">
+</head>
+<body>
+  <!-- Beispiel-Use-Case: AI-gestützte Prüfung von Eingangsrechnungen (alle Daten simuliert) -->
+  <div class="dynpage__header">
+    <div class="breadcrumb">AI Use Cases</div>
+    <div class="dynpage__titlebar">
+      <h1 class="dynpage__title">Eingangsrechnungen prüfen</h1>
+      <div class="dynpage__actions">
+        <button class="btn btn--ai" id="btnRun"></button>
+      </div>
+    </div>
+    <div class="kv-row" id="kpis"></div>
+    <div class="filterbar">
+      <div class="field"><label for="fSearch">Suche</label><input class="input" id="fSearch" placeholder="Lieferant, Rechnungsnr. …"></div>
+      <div class="field"><label for="fStatus">AI-Ergebnis</label>
+        <select class="select" id="fStatus">
+          <option value="">Alle</option><option value="ok">Unauffällig</option>
+          <option value="warn">Abweichung</option><option value="err">Blockiert</option><option value="done">Erledigt</option>
+        </select></div>
+      <button class="btn btn--emph" id="btnGo">Start</button>
+    </div>
+  </div>
+
+  <div class="dynpage__content">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card__header"><h2 class="card__title" id="listTitle">Rechnungen</h2></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Rechnung</th><th>Lieferant</th><th class="num">Betrag</th><th>AI-Ergebnis</th><th>Konfidenz</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card" id="detail"></div>
+    </div>
+  </div>
+
+  <script src="../../config/launchpad.config.js"></script>
+  <script src="../../assets/js/icons.js"></script>
+  <script src="../../assets/js/shell.js"></script>
+  <script>
+    const { icon, esc } = FLP;
+    FLP.initShell({ root: "../../", appTitle: "Eingangsrechnungen prüfen" });
+
+    /* ---------- Simulierte Daten ---------- */
+    const invoices = [
+      { id: "5105600101", vendor: "Kugellager Schmidt GmbH", date: "02.12.2026", amount: 12480.00, po: "4500017711", ai: "warn", conf: 0.91,
+        finding: "Preisabweichung: Position 2 mit 14,20 € statt 12,90 € laut Bestellung (+10,1 %).", proposal: "Rückfrage an Lieferant, Zahlung für Position 2 sperren.",
+        fields: [["Rechnungsnummer", "RE-2026-4471", "RE-2026-4471"], ["Bestellnummer", "4500017711", "4500017711"], ["Nettobetrag", "10.487,39 €", "9.392,00 €"], ["Zahlungsbedingung", "30 Tage netto", "30 Tage netto"]] },
+      { id: "5105600102", vendor: "Office Plus KG", date: "03.12.2026", amount: 845.30, po: "4500017802", ai: "ok", conf: 0.98,
+        finding: "Rechnung stimmt mit Bestellung und Wareneingang überein.", proposal: "Zur Zahlung freigeben.",
+        fields: [["Rechnungsnummer", "OP-99812", "OP-99812"], ["Bestellnummer", "4500017802", "4500017802"], ["Nettobetrag", "710,34 €", "710,34 €"], ["Zahlungsbedingung", "14 Tage 2 % Skonto", "14 Tage 2 % Skonto"]] },
+      { id: "5105600103", vendor: "Stahlhandel Weber AG", date: "03.12.2026", amount: 48210.00, po: "4500017655", ai: "err", conf: 0.87,
+        finding: "Mögliche Doppelrechnung: identischer Betrag und Leistungszeitraum wie Rechnung 5105600087 vom 18.11.2026.", proposal: "Rechnung blockieren und Lieferant kontaktieren.",
+        fields: [["Rechnungsnummer", "SW-1180", "SW-1162"], ["Bestellnummer", "4500017655", "4500017655"], ["Nettobetrag", "40.512,61 €", "40.512,61 €"], ["Leistungszeitraum", "11/2026", "11/2026"]] },
+      { id: "5105600104", vendor: "Logistik Express GmbH", date: "04.12.2026", amount: 3150.00, po: "—", ai: "warn", conf: 0.76,
+        finding: "Keine Bestellung referenziert. AI schlägt Kontierung auf Kostenstelle 4711 (Versand) vor.", proposal: "Kontierungsvorschlag übernehmen und an Kostenstellenverantwortlichen zur Genehmigung senden.",
+        fields: [["Rechnungsnummer", "LE-55102", "—"], ["Bestellnummer", "nicht gefunden", "—"], ["Kostenstelle (Vorschlag)", "4711 Versand", "—"], ["Sachkonto (Vorschlag)", "6300 Frachten", "—"]] },
+      { id: "5105600105", vendor: "Elektro Maier e.K.", date: "05.12.2026", amount: 1999.00, po: "4500017830", ai: "ok", conf: 0.95,
+        finding: "Rechnung stimmt mit Bestellung überein. Wareneingang am 04.12.2026 gebucht.", proposal: "Zur Zahlung freigeben.",
+        fields: [["Rechnungsnummer", "2026-1203", "2026-1203"], ["Bestellnummer", "4500017830", "4500017830"], ["Nettobetrag", "1.679,83 €", "1.679,83 €"], ["Zahlungsbedingung", "30 Tage netto", "30 Tage netto"]] },
+      { id: "5105600106", vendor: "Kugellager Schmidt GmbH", date: "08.12.2026", amount: 6230.50, po: "4500017890", ai: "warn", conf: 0.83,
+        finding: "Mengenabweichung: 500 Stück berechnet, 450 Stück Wareneingang gebucht.", proposal: "Teilbetrag freigeben, Restmenge bis Wareneingang sperren.",
+        fields: [["Rechnungsnummer", "RE-2026-4520", "RE-2026-4520"], ["Menge", "500 ST", "450 ST"], ["Nettobetrag", "5.235,71 €", "4.712,14 €"], ["Zahlungsbedingung", "30 Tage netto", "30 Tage netto"]] }
+    ];
+    const AI = {
+      ok:   { text: "Unauffällig", cls: "good", icon: "circle-check" },
+      warn: { text: "Abweichung", cls: "critical", icon: "triangle-alert" },
+      err:  { text: "Blockiert", cls: "error", icon: "circle-x" },
+      done: { text: "Erledigt", cls: "info", icon: "check" }
+    };
+    const fmt = (n) => n.toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+    let selected = invoices[0].id;
+
+    /* ---------- Rendering ---------- */
+    function filtered() {
+      const q = document.getElementById("fSearch").value.toLowerCase();
+      const s = document.getElementById("fStatus").value;
+      return invoices.filter((i) => (!s || i.ai === s) && (!q || (i.id + i.vendor + i.po).toLowerCase().includes(q)));
+    }
+
+    function renderKpis() {
+      const open = invoices.filter((i) => i.ai !== "done");
+      const c = (k) => invoices.filter((i) => i.ai === k).length;
+      document.getElementById("kpis").innerHTML = `
+        <div class="kv"><label>Offen</label><span class="kv__big">${open.length}</span></div>
+        <div class="kv"><label>Unauffällig</label><span class="kv__big state-good">${c("ok")}</span></div>
+        <div class="kv"><label>Mit Abweichung</label><span class="kv__big state-critical">${c("warn")}</span></div>
+        <div class="kv"><label>Blockiert</label><span class="kv__big state-error">${c("err")}</span></div>
+        <div class="kv"><label>Offenes Volumen</label><span class="kv__big">${fmt(open.reduce((a, i) => a + i.amount, 0))}</span></div>`;
+    }
+
+    function meter(conf) {
+      const pct = Math.round(conf * 100);
+      const col = pct >= 90 ? "var(--good)" : pct >= 80 ? "var(--critical)" : "var(--error)";
+      return `<div class="meter"><div class="meter__bar"><div class="meter__fill" style="width:${pct}%;background:${col}"></div></div><span>${pct} %</span></div>`;
+    }
+
+    function renderRows() {
+      const list = filtered();
+      document.getElementById("listTitle").textContent = `Rechnungen (${list.length})`;
+      document.getElementById("rows").innerHTML = list.map((i) => `
+        <tr data-id="${i.id}" class="${i.id === selected ? "selected" : ""}">
+          <td><b>${i.id}</b><span class="table__sub">${i.date}</span></td>
+          <td>${esc(i.vendor)}<span class="table__sub">Best. ${i.po}</span></td>
+          <td class="num">${fmt(i.amount)}</td>
+          <td><span class="status status--${AI[i.ai].cls}">${icon(AI[i.ai].icon)} ${AI[i.ai].text}</span></td>
+          <td>${meter(i.conf)}</td>
+        </tr>`).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">Keine Daten</td></tr>`;
+    }
+
+    function renderDetail() {
+      const i = invoices.find((x) => x.id === selected);
+      const el = document.getElementById("detail");
+      if (!i) { el.innerHTML = `<div class="illustrated">Rechnung auswählen</div>`; return; }
+      const a = AI[i.ai];
+      el.innerHTML = `
+        <div class="card__header"><h2 class="card__title">Rechnung ${i.id}</h2><span class="tag tag--${a.cls}">${a.text}</span></div>
+        <div class="card__body" style="display:flex;flex-direction:column;gap:1rem">
+          <div>${esc(i.vendor)} · ${i.date} · <b>${fmt(i.amount)}</b> brutto</div>
+          <div class="strip strip--ai">${icon("sparkles")}<div><b>AI-Befund</b><br>${esc(i.finding)}<br><br><b>Empfehlung:</b> ${esc(i.proposal)}
+            <div style="margin-top:.5rem;font-size:.75rem;color:var(--text-muted)">Konfidenz ${Math.round(i.conf * 100)} % · AI-generiert, bitte prüfen</div></div></div>
+          <div>
+            <div style="font-weight:700;margin-bottom:.5rem">Extrahierte Felder vs. Bestellung</div>
+            <table class="table">
+              <thead><tr><th>Feld</th><th>Rechnung (AI)</th><th>Referenz</th></tr></thead>
+              <tbody>${i.fields.map(([f, r, b]) => `<tr style="cursor:default"><td>${esc(f)}</td><td>${esc(r)}</td>
+                <td class="${r !== b && b !== "—" ? "state-error" : ""}">${esc(b)} ${r !== b && b !== "—" ? icon("triangle-alert") : ""}</td></tr>`).join("")}</tbody>
+            </table>
+          </div>
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+            <button class="btn btn--accept" data-act="accept" ${i.ai === "done" ? "disabled" : ""}>${icon("check")} Empfehlung übernehmen</button>
+            <button class="btn btn--reject" data-act="reject" ${i.ai === "done" ? "disabled" : ""}>${icon("x")} Ablehnen</button>
+            <button class="btn btn--ghost" data-act="ask">${icon("message-square")} AI fragen</button>
+          </div>
+        </div>`;
+    }
+
+    function renderAll() { renderKpis(); renderRows(); renderDetail(); }
+
+    /* ---------- Interaktion ---------- */
+    document.getElementById("rows").addEventListener("click", (e) => {
+      const tr = e.target.closest("tr[data-id]"); if (!tr) return;
+      selected = tr.dataset.id; renderRows(); renderDetail();
+    });
+    document.getElementById("detail").addEventListener("click", (e) => {
+      const act = e.target.closest("[data-act]")?.dataset.act; if (!act) return;
+      const i = invoices.find((x) => x.id === selected);
+      if (act === "accept") { i.ai = "done"; FLP.toast("Empfehlung übernommen – Rechnung " + i.id); renderAll(); }
+      if (act === "reject") {
+        FLP.dialog({ title: "AI-Empfehlung ablehnen", html: `<p>Warum ist die Empfehlung nicht korrekt? Das Feedback verbessert das Modell.</p><textarea class="input" style="width:100%;height:5rem;padding:.5rem"></textarea>`,
+          buttons: [{ text: "Senden", onPress: () => { i.ai = "done"; FLP.toast("Feedback gespeichert"); renderAll(); } }, { text: "Abbrechen" }] });
+      }
+      if (act === "ask") { FLP.assistant.open(); FLP.assistant.ask("Erkläre den Befund zu Rechnung " + i.id); }
+    });
+    document.getElementById("btnGo").onclick = renderRows;
+    document.getElementById("fSearch").addEventListener("input", renderRows);
+    document.getElementById("fStatus").addEventListener("change", renderRows);
+    document.getElementById("btnRun").innerHTML = icon("sparkles") + " AI-Prüfung starten";
+    document.getElementById("btnRun").onclick = () => {
+      FLP.toast("AI-Prüfung läuft …");
+      setTimeout(() => FLP.toast("6 Rechnungen geprüft, 4 Auffälligkeiten"), 1500);
+    };
+
+    /* ---------- AI-Assistent mit App-Kontext ---------- */
+    FLP.assistant.setSuggestions(["Welche Rechnungen sind kritisch?", "Fasse die offenen Rechnungen zusammen"]);
+    FLP.assistant.setResponder((q) => {
+      const t = q.toLowerCase();
+      const hit = invoices.find((i) => t.includes(i.id));
+      if (hit) return `Rechnung ${hit.id} von ${hit.vendor}:\n${hit.finding}\n\nMeine Empfehlung: ${hit.proposal}`;
+      if (t.includes("kritisch")) return invoices.filter((i) => i.ai === "err" || i.ai === "warn")
+        .map((i) => `• ${i.id} ${i.vendor} – ${AI[i.ai].text}`).join("\n");
+      if (t.includes("zusammen")) {
+        const open = invoices.filter((i) => i.ai !== "done");
+        return `${open.length} offene Rechnungen über ${fmt(open.reduce((a, i) => a + i.amount, 0))}. ` +
+          `${open.filter((i) => i.ai === "ok").length} können direkt freigegeben werden, die übrigen benötigen eine Prüfung.`;
+      }
+      return null;
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

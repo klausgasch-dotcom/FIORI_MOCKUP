@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>App</title>
+  <link rel="stylesheet" href="../../assets/css/fiori.css">
+</head>
+<body>
+  <!--
+    VORLAGE FÜR EINEN NEUEN AI-USE-CASE
+    1. Ordner kopieren:  apps/_vorlage  ->  apps/mein-use-case
+    2. In config/launchpad.config.js bei der Kachel eintragen:
+         url: "apps/mein-use-case/index.html"
+    3. Inhalte unten anpassen. Verfügbare Bausteine (siehe assets/css/fiori.css):
+         Dynamic Page, Karten, Tabelle, Filterleiste, Message Strip, Tags,
+         Buttons, Dialog (FLP.dialog), Toast (FLP.toast), AI-Assistent (FLP.assistant)
+  -->
+  <div class="dynpage__header">
+    <div class="breadcrumb">AI Use Cases</div>
+    <div class="dynpage__titlebar">
+      <h1 class="dynpage__title" id="title">Neuer Use Case</h1>
+      <div class="dynpage__actions">
+        <button class="btn btn--ai" id="btnAi"></button>
+        <button class="btn btn--emph">Speichern</button>
+      </div>
+    </div>
+    <div class="kv-row">
+      <div class="kv"><label>Kennzahl A</label><span class="kv__big">123</span></div>
+      <div class="kv"><label>Kennzahl B</label><span class="kv__big state-good">98 %</span></div>
+      <div class="kv"><label>Status</label><span class="status status--critical">In Prüfung</span></div>
+    </div>
+  </div>
+
+  <div class="dynpage__content">
+    <div class="strip strip--ai" style="margin-bottom:1rem" id="aiStrip"></div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card__header"><h2 class="card__title">Liste</h2></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Objekt</th><th>Beschreibung</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>100001</td><td>Beispielzeile</td><td><span class="status status--good">OK</span></td></tr>
+              <tr><td>100002</td><td>Beispielzeile</td><td><span class="status status--error">Fehler</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card__header"><h2 class="card__title">Details</h2></div>
+        <div class="card__body">Inhalt …</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../config/launchpad.config.js"></script>
+  <script src="../../assets/js/icons.js"></script>
+  <script src="../../assets/js/shell.js"></script>
+  <script>
+    const APP_TITLE = "Neuer Use Case";
+    FLP.initShell({ root: "../../", appTitle: APP_TITLE });
+    document.getElementById("title").textContent = APP_TITLE;
+    document.getElementById("btnAi").innerHTML = FLP.icon("sparkles") + " Mit AI analysieren";
+    document.getElementById("btnAi").onclick = () => FLP.assistant.open();
+    document.getElementById("aiStrip").innerHTML = FLP.icon("sparkles") + "<span>Hinweis zu AI-generierten Inhalten.</span>";
+
+    // Eigene Antworten für den AI-Assistenten (optional)
+    FLP.assistant.setSuggestions(["Fasse die Liste zusammen"]);
+    FLP.assistant.setResponder((frage) => {
+      if (frage.toLowerCase().includes("zusammen")) return "Die Liste enthält 2 Objekte, davon 1 mit Fehler.";
+      return null; // null = Standardantwort
+    });
+  </script>
+</body>
+</html>

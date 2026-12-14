@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Startseite</title>
+  <link rel="stylesheet" href="assets/css/fiori.css">
+</head>
+<body>
+  <nav class="spacebar" id="spacebar" aria-label="Bereiche"></nav>
+  <main class="page" id="page"></main>
+
+  <script src="config/launchpad.config.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/shell.js"></script>
+  <script>
+    const { icon, esc } = FLP;
+    const params = new URLSearchParams(location.search);
+    let filter = params.get("suche") || "";
+
+    const customer = FLP.initShell({
+      root: "",
+      onSearch: (q) => { filter = q; render(); }
+    });
+    const searchInput = document.querySelector('[data-act="search"]');
+    searchInput.value = filter;
+    searchInput.addEventListener("input", () => { filter = searchInput.value; render(); });
+
+    const spaces = customer.spaces;
+    const currentSpace = () => {
+      const id = (location.hash.match(/space=([^&]+)/) || [])[1];
+      return spaces.find((s) => s.id === id) || spaces[0];
+    };
+
+    function tileHtml(t) {
+      const k = t.kpi;
+      // Trendpfeil: "down" = gespiegeltes Trend-Icon
+      const trend = k?.trend ? `<span style="display:inline-flex;${k.trend === "down" ? "transform:scaleY(-1)" : ""}">${icon("trending-up")}</span>` : "";
+      const body = k
+        ? `<div class="tile__kpi state-${esc(k.state || "neutral")}"><span class="tile__kpi-value">${esc(k.value)}</span>${trend}<span class="tile__kpi-unit">${esc(k.unit || "")}</span></div>`
+        : icon(t.icon, "tile__icon");
+      const maturity = t.status ? `<span class="maturity maturity--${esc(t.status)}">${{ idee: "Idee", mockup: "Mock-up", mvp: "MVP", live: "Live" }[t.status] || esc(t.status)}</span>` : "";
+      return `
+        <a class="tile ${t.size === "2x1" ? "tile--wide" : ""} ${t.ai ? "tile--ai" : ""}" href="${esc(FLP.tileHref(t))}" title="${esc(t.description || t.title)}">
+          ${t.ai ? `<span class="tile__ai" title="AI-Use-Case">${icon("sparkles")}</span>` : ""}
+          <div class="tile__title">${esc(t.title)}</div>
+          ${t.subtitle ? `<div class="tile__subtitle">${esc(t.subtitle)}</div>` : ""}
+          <div class="tile__body">${body}</div>
+          <div class="tile__footer"><span>${esc(t.info || "")}</span>${maturity}</div>
+        </a>`;
+    }
+
+    function render() {
+      const q = filter.trim().toLowerCase();
+      const bar = document.getElementById("spacebar");
+      const page = document.getElementById("page");
+      const active = currentSpace();
+
+      bar.style.display = q ? "none" : "";
+      bar.innerHTML = spaces.map((s) =>
+        `<button class="spacebar__tab ${s === active ? "active" : ""}" data-space="${esc(s.id)}">${esc(s.title)}</button>`).join("");
+
+      let sections;
+      if (q) {
+        const hits = FLP.allTiles().filter((t) => [t.title, t.subtitle, t.description, t.section].join(" ").toLowerCase().includes(q));
+        sections = [{ title: `Suchergebnisse für „${filter}“ (${hits.length})`, tiles: hits }];
+      } else {
+        sections = active.sections;
+      }
+
+      page.innerHTML = sections.map((s) => `
+        <section class="section">
+          <h2 class="section__title">${esc(s.title)}</h2>
+          <div class="tiles">${s.tiles.map(tileHtml).join("") || `<span style="color:var(--text-muted)">Keine Treffer</span>`}</div>
+        </section>`).join("");
+    }
+
+    document.getElementById("spacebar").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-space]");
+      if (b) { location.hash = "space=" + b.dataset.space; }
+    });
+    window.addEventListener("hashchange", render);
+    render();
+  </script>
+</body>
+</html>
