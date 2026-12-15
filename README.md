@@ -88,6 +88,7 @@ assets/css/fiori.css           Theme (Horizon-ähnlich)
 assets/js/shell.js             Shell Bar, Benutzermenü, AI-Assistent, Dialog, Toast, Speicherung
 assets/js/launchpad.js         Launchpad-Darstellung und Bearbeitungsmodus
 assets/js/icons.js             Icons
+assets/img/                    Favicon (SVG, PNG, Apple-Touch-Icon)
 apps/_vorlage/                 Vorlage für neue Use Cases
 apps/platzhalter/              Platzhalter für Kacheln ohne App
 apps/rechnungspruefung/        Beispiel-Use-Case

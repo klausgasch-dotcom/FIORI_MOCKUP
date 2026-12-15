@@ -9,6 +9,7 @@
   danach `FLP.initShell({ root: "../../", appTitle: "<Titel>" })`.
 - Nur vorhandene Bausteine aus `assets/css/fiori.css` verwenden; neue Klassen nur, wenn wirklich
   nötig, dann generisch in `fiori.css` ergänzen (nicht inline in der App duplizieren).
+- Den `<head>` (Stylesheet- und Favicon-Links) aus `apps/_vorlage/index.html` übernehmen.
 - Icons nur aus `assets/js/icons.js` (`FLP.icon(name)`). Fehlt eins, aus `lucide-static` (npm,
   ISC-Lizenz) ergänzen.
 - Keine SAP-Logos, keine Schrift „72“, keine SAP-Icon-Font, keine Produktnamen wie „Joule“ in der Oberfläche.
