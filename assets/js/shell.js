@@ -42,7 +42,13 @@
   function customer() { const id = customerId(); return { id, ...structuredClone(customerData(id)) }; }
   function saveCustomer(c) {
     const { id, ...data } = c;
-    localStorage.setItem(OVERRIDE_KEY(id), JSON.stringify(data));
+    try {
+      localStorage.setItem(OVERRIDE_KEY(id), JSON.stringify(data));
+    } catch (e) {
+      const err = new Error("Der Browser-Speicher ist voll. Bitte Bilder verkleinern oder entfernen, oder die Konfiguration exportieren und Browser-Änderungen anderer Kunden zurücksetzen.");
+      err.quota = true;
+      throw err;
+    }
     if (!(id in CFG.customers)) {
       const extra = readJson(EXTRA_KEY, []);
       if (!extra.includes(id)) localStorage.setItem(EXTRA_KEY, JSON.stringify([...extra, id]));
@@ -241,10 +247,17 @@
   }
 
   /* Hilfsfunktion: Ziel-URL einer Kachel */
+  /* Ungefährer Speicherbedarf aller Browser-Änderungen (Zeichen) */
+  function storageUsage() {
+    let n = 0;
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("flp.")) n += k.length + (localStorage.getItem(k) || "").length; }
+    return n;
+  }
+
   function tileHref(t, root = "") {
     return t.url ? root + t.url : root + "apps/platzhalter/index.html?app=" + encodeURIComponent(t.id);
   }
 
   window.FLP = { icon, esc, customer, allTiles, findTile, initShell, toast, dialog, assistant, tileHref,
-    saveCustomer, resetCustomer, isCustomized, isBaseCustomer, customerIds, setActiveCustomer, effectiveConfig };
+    saveCustomer, resetCustomer, isCustomized, isBaseCustomer, customerIds, setActiveCustomer, effectiveConfig, storageUsage };
 })();

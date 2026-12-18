@@ -31,7 +31,16 @@
     while (ids.has(id)) id = slug + "-" + n++;
     return id;
   };
-  function save() { FLP.saveCustomer(c); render(); }
+  function save() {
+    // Inhaltsseiten gelöschter Kacheln (auch über Abschnitt/Bereich) entfernen
+    if (c.pages) { const ids = new Set(FLP.allTiles(c).map((t) => t.id)); Object.keys(c.pages).forEach((k) => { if (!ids.has(k)) delete c.pages[k]; }); }
+    try { FLP.saveCustomer(c); }
+    catch (e) { FLP.dialog({ title: "Speichern nicht möglich", html: `<p>${esc(e.message)}</p>` }); }
+    render();
+  }
+  const hasPage = (id) => !!c.pages?.[id]?.html;
+  /* Symbole, die nur für den Editor gedacht sind, nicht in der Kachel-Icon-Auswahl zeigen */
+  const UI_ICONS = new Set(["bold", "italic", "underline", "list", "list-ordered", "link", "minus", "remove-formatting", "undo-2", "redo-2", "chevron-left", "chevron-down", "x", "ellipsis", "grip-vertical", "log-out", "arrow-left"]);
   function activeSpace() {
     const id = (location.hash.match(/space=([^&]+)/) || [])[1];
     return c.spaces.find((s) => s.id === decodeURIComponent(id || "")) || c.spaces[0];
@@ -150,7 +159,7 @@
         <form class="form" onsubmit="return false">
           <div class="field full"><label class="required">Titel</label><input class="input" name="title" value="${esc(t.title)}" maxlength="60"></div>
           <div class="field full"><label>Untertitel</label><input class="input" name="subtitle" value="${esc(t.subtitle || "")}"></div>
-          <div class="field full"><label>Icon</label><div class="iconpicker">${Object.keys(FLP_ICONS).map((n) =>
+          <div class="field full"><label>Icon</label><div class="iconpicker">${Object.keys(FLP_ICONS).filter((n) => !UI_ICONS.has(n)).map((n) =>
             `<button type="button" data-icon="${n}" title="${n}" class="${n === t.icon ? "selected" : ""}">${icon(n)}</button>`).join("")}</div></div>
           <div class="field"><label>Reifegrad</label>${sel("status", [["", "–"], ["idee", "Idee"], ["mockup", "Mock-up"], ["mvp", "MVP"], ["live", "Live"]], t.status)}</div>
           <div class="field"><label>Größe</label>${sel("size", [["1x1", "Standard (1×1)"], ["2x1", "Breit (2×1)"]], t.size || "1x1")}</div>
@@ -163,9 +172,12 @@
             <div class="field"><label>Trend</label>${sel("kpiTrend", [["", "–"], ["up", "Steigend"], ["down", "Fallend"]], k.trend)}</div>
           </fieldset>
           <div class="field full"><label>Fußzeile</label><input class="input" name="info" value="${esc(t.info || "")}"></div>
-          <div class="field full"><label>Beschreibung (Tooltip &amp; Platzhalter-Seite)</label><textarea class="input" name="description">${esc(t.description || "")}</textarea></div>
-          <div class="field"><label>Ziel-App (leer = Platzhalter)</label><input class="input" name="url" list="flp-apps" value="${esc(t.url || "")}" placeholder="apps/…/index.html">
+          <div class="field full"><label>Beschreibung (Tooltip &amp; Platzhalter)</label><textarea class="input" name="description">${esc(t.description || "")}</textarea></div>
+          <div class="field"><label>Ziel-App (leer = eigene Inhaltsseite)</label><input class="input" name="url" list="flp-apps" value="${esc(t.url || "")}" placeholder="apps/…/index.html">
             <datalist id="flp-apps">${KNOWN_APPS.map((a) => `<option value="${a}">`).join("")}</datalist></div>
+          <div class="field" style="align-self:end">${loc && !t.url
+            ? `<a class="btn" href="apps/platzhalter/index.html?app=${encodeURIComponent(t.id)}&bearbeiten=1">${icon("file-pen-line")} Inhaltsseite ${hasPage(t.id) ? "bearbeiten" : "gestalten"}</a>`
+            : `<span style="color:var(--text-muted);font-size:.8125rem">Ohne Ziel-App lässt sich nach dem Speichern eine eigene Seite gestalten.</span>`}</div>
           <div class="field"><label>Abschnitt</label><select class="select" name="section">${sectionOptions(section)}</select></div>
           <div class="field"><label>ID (für Verlinkung)</label><input class="input" name="id" value="${esc(t.id || "")}" placeholder="wird automatisch vergeben"></div>
         </form>
@@ -215,6 +227,7 @@
           if (!tile.title) { titleInput.insertAdjacentHTML("afterend", `<div class="field-error">Bitte einen Titel eingeben.</div>`); titleInput.focus(); return false; }
           const idTaken = tile.id && FLP.allTiles(c).some((x) => x.id === tile.id && x.id !== loc?.tile.id);
           if (!tile.id || idTaken) tile.id = uid(tile.title);
+          if (loc && loc.tile.id !== tile.id && c.pages?.[loc.tile.id]) { c.pages[tile.id] = c.pages[loc.tile.id]; delete c.pages[loc.tile.id]; }
           const [a, b] = section.split(":").map(Number);
           const target = c.spaces[a].sections[b];
           if (loc && loc.section === target) loc.section.tiles[loc.idx] = tile;
@@ -406,9 +419,12 @@
     if (act === "copy") {
       const copy = { ...structuredClone(loc.tile), title: loc.tile.title + " (Kopie)" };
       copy.id = uid(copy.title);
+      if (hasPage(loc.tile.id)) c.pages[copy.id] = structuredClone(c.pages[loc.tile.id]);
       loc.section.tiles.splice(loc.idx + 1, 0, copy); save();
     }
-    if (act === "delete") confirmDialog("Kachel löschen", `Kachel „${esc(loc.tile.title)}“ löschen?`, "Löschen", () => { loc.section.tiles.splice(loc.idx, 1); save(); });
+    if (act === "delete") confirmDialog("Kachel löschen", `Kachel „${esc(loc.tile.title)}“${hasPage(id) ? " inklusive ihrer Inhaltsseite" : ""} löschen?`, "Löschen", () => {
+      loc.section.tiles.splice(loc.idx, 1); if (c.pages) delete c.pages[id]; save();
+    });
   });
 
   /* Drag & Drop zum Sortieren und Verschieben zwischen Abschnitten */

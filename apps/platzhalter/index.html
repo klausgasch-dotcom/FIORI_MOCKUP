@@ -10,32 +10,114 @@
   <link rel="apple-touch-icon" href="../../assets/img/apple-touch-icon.png">
 </head>
 <body>
-  <!-- Platzhalter für Kacheln ohne eigene App (kein "url" in der Konfiguration) -->
+  <!--
+    Inhaltsseite für Kacheln ohne eigene App (kein "url" in der Konfiguration).
+    - Ohne Inhalt: Platzhalter mit Beschreibung der Kachel und "Seite gestalten"
+    - Mit Inhalt: Anzeige der Seite; "Bearbeiten" öffnet den Light-Editor
+    Inhalte liegen pro Kunde unter customers.<id>.pages.<kachel-id> = { html, updated }
+  -->
   <div id="app"></div>
   <script src="../../config/launchpad.config.js"></script>
   <script src="../../assets/js/icons.js"></script>
   <script src="../../assets/js/shell.js"></script>
+  <script src="../../assets/js/editor.js"></script>
   <script>
     const { icon, esc } = FLP;
-    const t = FLP.findTile(new URLSearchParams(location.search).get("app")) || { title: "Unbekannte App", icon: "circle-help" };
+    const tileId = new URLSearchParams(location.search).get("app");
+    const t = FLP.findTile(tileId) || { title: "Unbekannte App", icon: "circle-help" };
     FLP.initShell({ root: "../../", appTitle: t.title });
     const labels = { idee: "Idee", mockup: "Mock-up", mvp: "MVP", live: "Live" };
-    document.getElementById("app").innerHTML = `
-      <div class="dynpage__header">
-        <div class="breadcrumb">${esc(t.space || "")}${t.section ? " / " + esc(t.section) : ""}</div>
-        <div class="dynpage__titlebar"><h1 class="dynpage__title">${esc(t.title)}</h1>
-          ${t.ai ? `<span class="tag tag--ai">${icon("sparkles")} AI-Use-Case</span>` : ""}
-          ${t.status ? `<span class="maturity maturity--${esc(t.status)}">${labels[t.status] || esc(t.status)}</span>` : ""}</div>
-        ${t.subtitle ? `<div style="color:var(--text-muted);margin-top:.25rem">${esc(t.subtitle)}</div>` : ""}
-      </div>
-      <div class="dynpage__content">
-        <div class="card"><div class="illustrated">
-          ${icon(t.icon || "sparkles", "illustrated__icon")}
-          <h2>Diese App ist noch in Vorbereitung</h2>
-          <p style="max-width:36rem;margin:0 auto 1.5rem">${esc(t.description || "Für diese Kachel ist noch kein Mock-up hinterlegt.")}</p>
-          <button class="btn btn--emph" onclick="history.back()">Zurück zur Startseite</button>
-        </div></div>
-      </div>`;
+    const $app = document.getElementById("app");
+    let editor = null;
+
+    const page = () => FLP.customer().pages?.[tileId];
+
+    function header(actions) {
+      return `
+        <div class="dynpage__header">
+          <div class="breadcrumb">${esc(t.space || "")}${t.section ? " / " + esc(t.section) : ""}</div>
+          <div class="dynpage__titlebar"><h1 class="dynpage__title">${esc(t.title)}</h1>
+            ${t.ai ? `<span class="tag tag--ai">${icon("sparkles")} AI-Use-Case</span>` : ""}
+            ${t.status ? `<span class="maturity maturity--${esc(t.status)}">${labels[t.status] || esc(t.status)}</span>` : ""}
+            <div class="dynpage__actions">${actions}</div></div>
+          ${t.subtitle ? `<div style="color:var(--text-muted);margin-top:.25rem">${esc(t.subtitle)}</div>` : ""}
+        </div>`;
+    }
+
+    function renderView() {
+      editor = null;
+      const p = page();
+      const known = !!FLP.findTile(tileId);
+      if (!p || !p.html) {
+        $app.innerHTML = header("") + `
+          <div class="dynpage__content">
+            <div class="card"><div class="illustrated">
+              ${icon(t.icon || "sparkles", "illustrated__icon")}
+              <h2>Diese App ist noch in Vorbereitung</h2>
+              <p style="max-width:36rem;margin:0 auto 1.5rem">${esc(t.description || "Für diese Kachel ist noch kein Mock-up hinterlegt.")}</p>
+              <div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap">
+                ${known ? `<button class="btn btn--emph" data-act="edit">${icon("file-pen-line")} Seite gestalten</button>` : ""}
+                <button class="btn" data-act="back">Zurück zur Startseite</button>
+              </div>
+            </div></div>
+          </div>`;
+        return;
+      }
+      $app.innerHTML = header(`<button class="btn" data-act="edit">${icon("pencil")} Bearbeiten</button>`) + `
+        <div class="dynpage__content">
+          <div class="card"><div class="card__body" style="padding:1.5rem 2rem">
+            <div class="richtext">${FLP_EDITOR.sanitize(p.html)}</div>
+            ${p.updated ? `<div class="page-meta">Zuletzt geändert: ${new Date(p.updated).toLocaleString("de-DE")}</div>` : ""}
+          </div></div>
+        </div>`;
+    }
+
+    function renderEdit() {
+      const p = page();
+      const initial = p?.html || (t.description ? `<p>${esc(t.description)}</p>` : "");
+      $app.innerHTML = header(`
+          <button class="btn btn--emph" data-act="save">Speichern</button>
+          <button class="btn" data-act="cancel">Abbrechen</button>
+          ${p ? `<button class="btn btn--reject" data-act="delete">${icon("trash-2")} Inhalt löschen</button>` : ""}`) + `
+        <div class="dynpage__content">
+          <div class="strip strip--info" style="margin-bottom:1rem">${icon("info")}<span>
+            Inhalte aus Word, PowerPoint, Webseiten oder Screenshots einfach einfügen (Strg+V) oder Bilder hineinziehen.
+            Gespeichert wird in diesem Browser – für alle sichtbar wird es nach <b>Exportieren</b> im Bearbeitungsmodus der Startseite.</span></div>
+          <div id="editor"></div>
+        </div>`;
+      editor = FLP_EDITOR.create(document.getElementById("editor"), initial);
+      editor.focus();
+    }
+
+    function save() {
+      const c = FLP.customer();
+      c.pages = c.pages || {};
+      const html = editor.getHTML();
+      if (!html.replace(/<[^>]*>/g, "").trim() && !/<img/i.test(html)) { FLP.toast("Die Seite ist leer"); return; }
+      c.pages[tileId] = { html, updated: new Date().toISOString() };
+      try { FLP.saveCustomer(c); }
+      catch (e) { FLP.dialog({ title: "Speichern nicht möglich", html: `<p>${esc(e.message)}</p>` }); return; }
+      FLP.toast("Seite gespeichert");
+      renderView();
+    }
+
+    $app.addEventListener("click", (e) => {
+      const a = e.target.closest("[data-act]")?.dataset.act;
+      if (a === "edit") renderEdit();
+      if (a === "back") location.href = "../../index.html";
+      if (a === "save") save();
+      if (a === "cancel") {
+        if (editor?.isDirty()) FLP.dialog({ title: "Änderungen verwerfen?", html: "<p>Nicht gespeicherte Änderungen gehen verloren.</p>",
+          buttons: [{ text: "Verwerfen", onPress: renderView }, { text: "Weiter bearbeiten" }] });
+        else renderView();
+      }
+      if (a === "delete") FLP.dialog({ title: "Inhalt löschen", html: "<p>Den Inhalt dieser Seite löschen? Die Kachel zeigt danach wieder den Platzhalter.</p>",
+        buttons: [{ text: "Löschen", onPress: () => { const c = FLP.customer(); delete c.pages[tileId]; FLP.saveCustomer(c); FLP.toast("Inhalt gelöscht"); renderView(); } }, { text: "Abbrechen" }] });
+    });
+    window.addEventListener("beforeunload", (e) => { if (editor?.isDirty()) { e.preventDefault(); e.returnValue = ""; } });
+    document.addEventListener("keydown", (e) => { if (editor && (e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); save(); } });
+
+    if (new URLSearchParams(location.search).get("bearbeiten") === "1" && FLP.findTile(tileId)) renderEdit(); else renderView();
   </script>
 </body>
 </html>

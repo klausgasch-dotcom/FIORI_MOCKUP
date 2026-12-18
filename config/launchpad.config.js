@@ -26,6 +26,10 @@
  *    url         Ziel-App. Ohne url öffnet sich eine Platzhalter-Seite
  *                mit Titel und Beschreibung der Kachel.
  *    description Kurzbeschreibung (erscheint auf der Platzhalter-Seite)
+ *
+ *  Inhaltsseiten (Light-Editor) je Kunde, Schlüssel = Kachel-ID:
+ *    pages: { "<kachel-id>": { html: "<h1>…</h1>…", updated: "2026-12-18T…" } }
+ *    Werden im Browser erstellt und per "Exportieren" hierher übernommen.
  * ============================================================
  */
 window.FLP_CONFIG = {

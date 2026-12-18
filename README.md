@@ -48,6 +48,23 @@ Damit sie dauerhaft und für alle gelten: **Exportieren** lädt eine fertige
 
 ![Bearbeitungsmodus](docs/bearbeiten.png)
 
+### Eigene Inhaltsseiten (Light-Editor)
+
+Kacheln ohne Ziel-App öffnen eine Inhaltsseite. Solange sie leer ist, erscheint der Platzhalter
+mit **Seite gestalten**; danach wird der Inhalt angezeigt und lässt sich über **Bearbeiten** ändern.
+Alternativ im Kachel-Dialog: **Inhaltsseite gestalten**.
+
+- Text, Überschriften, Listen, Links, Tabellen, Hinweisboxen und Trennlinien
+- **Copy & Paste** aus Word, PowerPoint, Webseiten; Screenshots direkt mit Strg+V; Bilder per Drag & Drop
+- Bilder werden automatisch verkleinert (max. 1600 px) und lassen sich auf klein/mittel/groß stellen
+- Eingefügte Inhalte werden bereinigt (keine Skripte, keine fremden Formatierungen)
+
+Die Seiten werden wie die Kacheln pro Kunde im Browser gespeichert (`pages` im Kundenprofil) und
+mit **Exportieren** in die `launchpad.config.js` übernommen – inklusive Bilder. Der Browser-Speicher
+fasst nur einige MB; bei sehr vielen großen Bildern meldet das Speichern einen Fehler.
+
+![Light-Editor](docs/editor.png)
+
 ### Kundenprofile
 
 Mehrere Kundenprofile sind möglich. Wechseln über das Benutzermenü (Avatar oben rechts)
@@ -87,10 +104,11 @@ config/launchpad.config.js     Kunden, Systeme, Kacheln
 assets/css/fiori.css           Theme (Horizon-ähnlich)
 assets/js/shell.js             Shell Bar, Benutzermenü, AI-Assistent, Dialog, Toast, Speicherung
 assets/js/launchpad.js         Launchpad-Darstellung und Bearbeitungsmodus
+assets/js/editor.js            Light-Editor für Inhaltsseiten
 assets/js/icons.js             Icons
 assets/img/                    Favicon (SVG, PNG, Apple-Touch-Icon)
 apps/_vorlage/                 Vorlage für neue Use Cases
-apps/platzhalter/              Platzhalter für Kacheln ohne App
+apps/platzhalter/              Inhaltsseite / Platzhalter für Kacheln ohne App
 apps/rechnungspruefung/        Beispiel-Use-Case
 .claude/skills/agent-anlegen/  Skill zum Anlegen neuer Agenten
 ```
