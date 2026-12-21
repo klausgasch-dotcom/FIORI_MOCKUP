@@ -48,6 +48,20 @@ Damit sie dauerhaft und für alle gelten: **Exportieren** lädt eine fertige
 
 ![Bearbeitungsmodus](docs/bearbeiten.png)
 
+### Speicherort: Team-Speicher oder nur dieser Browser
+
+Oben in der Kopfleiste zeigt ein Symbol, wohin gespeichert wird:
+
+- **Team** (Supabase): für alle sichtbar, die das Launchpad öffnen. Lesen geht ohne Anmeldung;
+  zum Bearbeiten meldet man sich per E-Mail-Link an. Schreiben dürfen nur freigegebene Adressen.
+  Bilder werden hochgeladen statt im Browser gespeichert. Ändern zwei Personen gleichzeitig
+  dasselbe, fragt das Launchpad, welche Version gelten soll.
+- **Nur dieser Browser**: privater Entwurf. Über das Menü **Entwurf veröffentlichen** lässt er
+  sich später in den Team-Speicher übernehmen.
+
+Beim ersten Speichern wird gefragt, welcher Ort gelten soll; danach jederzeit über das Symbol
+wechselbar. Einrichtung, Freigabe von Bearbeitern und Sicherung: [`supabase/README.md`](supabase/README.md).
+
 ### Eigene Inhaltsseiten (Light-Editor)
 
 Kacheln ohne Ziel-App öffnen eine Inhaltsseite. Solange sie leer ist, erscheint der Platzhalter
@@ -59,9 +73,8 @@ Alternativ im Kachel-Dialog: **Inhaltsseite gestalten**.
 - Bilder werden automatisch verkleinert (max. 1600 px) und lassen sich auf klein/mittel/groß stellen
 - Eingefügte Inhalte werden bereinigt (keine Skripte, keine fremden Formatierungen)
 
-Die Seiten werden wie die Kacheln pro Kunde im Browser gespeichert (`pages` im Kundenprofil) und
-mit **Exportieren** in die `launchpad.config.js` übernommen – inklusive Bilder. Der Browser-Speicher
-fasst nur einige MB; bei sehr vielen großen Bildern meldet das Speichern einen Fehler.
+Die Seiten werden wie die Kacheln im gewählten Speicherort abgelegt und mit **Exportieren** in die
+`launchpad.config.js` übernommen. Im Modus „Nur dieser Browser“ fasst der Speicher nur einige MB.
 
 ![Light-Editor](docs/editor.png)
 
@@ -105,6 +118,9 @@ assets/css/fiori.css           Theme (Horizon-ähnlich)
 assets/js/shell.js             Shell Bar, Benutzermenü, AI-Assistent, Dialog, Toast, Speicherung
 assets/js/launchpad.js         Launchpad-Darstellung und Bearbeitungsmodus
 assets/js/editor.js            Light-Editor für Inhaltsseiten
+assets/js/team.js              Team-Speicher (Supabase): Laden, Speichern, Anmeldung
+assets/vendor/                 supabase-js (MIT-Lizenz)
+supabase/                      Datenbankschema und Anleitung Team-Speicher
 assets/js/icons.js             Icons
 assets/img/                    Favicon (SVG, PNG, Apple-Touch-Icon)
 apps/_vorlage/                 Vorlage für neue Use Cases

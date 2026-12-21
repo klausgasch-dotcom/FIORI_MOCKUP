@@ -27,8 +27,27 @@
   const EXTRA_KEY = "flp.customers.extra";
   const readJson = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) ?? fb; } catch { return fb; } };
   const extraIds = () => readJson(EXTRA_KEY, []).filter((id) => !(id in CFG.customers) && localStorage.getItem(OVERRIDE_KEY(id)));
-  function customerIds() { return [...Object.keys(CFG.customers), ...extraIds()]; }
-  function customerData(id) { return readJson(OVERRIDE_KEY(id), null) || CFG.customers[id]; }
+
+  /* Speicherort: "team" (Supabase, siehe assets/js/team.js) oder "local" (nur dieser Browser).
+     Team-Daten werden in "flp.team.<id>" zwischengespeichert, damit Seiten sofort laden. */
+  const MODE_KEY = "flp.storage";
+  const TEAM_KEY = (id) => "flp.team." + id;
+  const TEAM_IDS = "flp.team.ids";
+  const teamEnabled = () => !!(CFG.teamStorage && CFG.teamStorage.url && CFG.teamStorage.key);
+  const storageMode = () => (teamEnabled() ? (localStorage.getItem(MODE_KEY) === "local" ? "local" : "team") : "local");
+  const modeChosen = () => !!localStorage.getItem(MODE_KEY);
+  function setStorageMode(m) { localStorage.setItem(MODE_KEY, m); }
+
+  function customerIds() {
+    const base = Object.keys(CFG.customers);
+    const more = storageMode() === "team" ? readJson(TEAM_IDS, []) : extraIds();
+    return [...base, ...more.filter((id) => !base.includes(id))];
+  }
+  function customerData(id) {
+    if (storageMode() === "team") return (!modeChosen() && readJson(OVERRIDE_KEY(id), null)) || readJson(TEAM_KEY(id), null) || CFG.customers[id];
+    return readJson(OVERRIDE_KEY(id), null) || CFG.customers[id];
+  }
+  function localDraft(id) { return readJson(OVERRIDE_KEY(id), null); }
 
   function customerId() {
     const ids = customerIds();
@@ -42,6 +61,7 @@
   function customer() { const id = customerId(); return { id, ...structuredClone(customerData(id)) }; }
   function saveCustomer(c) {
     const { id, ...data } = c;
+    if (teamEnabled() && storageMode() === "team" && modeChosen()) { saveTeamCache(id, data, true); return; }
     try {
       localStorage.setItem(OVERRIDE_KEY(id), JSON.stringify(data));
     } catch (e) {
@@ -53,20 +73,52 @@
       const extra = readJson(EXTRA_KEY, []);
       if (!extra.includes(id)) localStorage.setItem(EXTRA_KEY, JSON.stringify([...extra, id]));
     }
+    if (teamEnabled() && !modeChosen()) setTimeout(() => askStorageModeAfterSave(id), 0);
+  }
+  /* Team-Zwischenspeicher schreiben; pending=true merkt die Übertragung zum Server vor */
+  function saveTeamCache(id, data, pending) {
+    try { localStorage.setItem(TEAM_KEY(id), JSON.stringify(data)); }
+    catch (e) { const err = new Error("Der Browser-Zwischenspeicher ist voll. Bitte große Bilder entfernen."); err.quota = true; throw err; }
+    const ids = readJson(TEAM_IDS, []);
+    if (!ids.includes(id)) localStorage.setItem(TEAM_IDS, JSON.stringify([...ids, id]));
+    if (pending) { localStorage.setItem("flp.teampending." + id, "1"); window.FLP.team?.push(id); }
+  }
+  /* Beim ersten Speichern (Team-Speicher konfiguriert, noch kein Ort gewählt) nachfragen */
+  let askingMode = false;
+  function askStorageModeAfterSave(id) {
+    if (askingMode || !teamEnabled() || modeChosen()) return;
+    askingMode = true;
+    dialog({
+      title: "Wo sollen Änderungen gespeichert werden?",
+      html: `<p>Deine Änderung ist vorerst in diesem Browser gesichert.</p>
+        <p><b>Team-Speicher</b>: für alle sichtbar, die das Launchpad öffnen. Bearbeiten erfordert eine Anmeldung per E-Mail (nur freigegebene Adressen).</p>
+        <p><b>Nur dieser Browser</b>: privater Entwurf, später über das Speicher-Menü oben veröffentlichbar.</p>
+        <p style="color:var(--text-muted)">Der Speicherort lässt sich jederzeit über das Symbol in der Kopfleiste wechseln.</p>`,
+      buttons: [
+        { text: "Team-Speicher", onPress: () => { setStorageMode("team"); const d = localDraft(id); if (d) { saveTeamCache(id, d, true); resetCustomer(id); } askingMode = false; updateStorageChip(); window.dispatchEvent(new Event("flp:storagemode")); } },
+        { text: "Nur dieser Browser", onPress: () => { setStorageMode("local"); askingMode = false; updateStorageChip(); window.dispatchEvent(new Event("flp:storagemode")); } }
+      ]
+    });
   }
   function setActiveCustomer(id) { localStorage.setItem(STORE_KEY, id); }
   /* Basis-Kunde: zurück auf Konfigurationsdatei. Im Browser angelegter Kunde: wird gelöscht. */
   function resetCustomer(id) {
+    if (storageMode() === "team" && modeChosen() && !(id in CFG.customers)) {
+      localStorage.removeItem(TEAM_KEY(id));
+      localStorage.setItem(TEAM_IDS, JSON.stringify(readJson(TEAM_IDS, []).filter((x) => x !== id)));
+      window.FLP.team?.deleteCustomer(id);
+      return;
+    }
     localStorage.removeItem(OVERRIDE_KEY(id));
     localStorage.setItem(EXTRA_KEY, JSON.stringify(readJson(EXTRA_KEY, []).filter((x) => x !== id)));
   }
-  function isCustomized(id) { return !!localStorage.getItem(OVERRIDE_KEY(id)); }
+  function isCustomized(id) { return storageMode() === "team" && modeChosen() ? !(id in CFG.customers) : !!localStorage.getItem(OVERRIDE_KEY(id)); }
   function isBaseCustomer(id) { return id in CFG.customers; }
   /* Komplette Konfiguration inkl. Browser-Änderungen (für Export) */
   function effectiveConfig() {
     const customers = {};
     customerIds().forEach((id) => { customers[id] = customerData(id); });
-    return { activeCustomer: customerId(), customers };
+    return { activeCustomer: customerId(), ...(CFG.teamStorage ? { teamStorage: CFG.teamStorage } : {}), customers };
   }
 
   function allTiles(c = customer()) {
@@ -226,6 +278,7 @@
       <label class="shellbar__search">${icon("search")}<input placeholder="Apps und Daten suchen" data-act="search"></label>
       <span class="shellbar__spacer"></span>
       <span class="shellbar__system" title="${esc(c.system.environment)}"><b>${esc(c.system.id)}</b> · ${esc(c.system.client)}</span>
+      ${teamEnabled() ? `<button class="shellbar__storage" data-act="storage"></button>` : ""}
       <button class="btn-icon btn-icon--ai" data-act="ai" title="${esc(c.assistant?.name || "AI Assistent")}">${icon("sparkles")}</button>
       <button class="btn-icon" data-act="notif" title="Benachrichtigungen">${icon("bell")}<span class="btn-icon__badge">3</span></button>
       <button class="avatar" data-act="user" title="${esc(c.user.name)}">${esc(c.user.initials)}</button>`;
@@ -236,7 +289,11 @@
       if (a === "ai") assistant.toggle();
       if (a === "notif") toast("3 neue Benachrichtigungen (simuliert)");
       if (a === "user") openUserMenu(e.target.closest("[data-act]"), root);
+      if (a === "storage") { const el = e.target.closest("[data-act]"); window.FLP.team ? window.FLP.team.openMenu(el) : toast("Team-Speicher wird geladen …"); }
     });
+    window.FLP.root = root;
+    updateStorageChip();
+    if (teamEnabled()) loadScripts([root + "assets/vendor/supabase.js", root + "assets/js/team.js"]);
     const search = header.querySelector('[data-act="search"]');
     search.addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;
@@ -244,6 +301,24 @@
       location.href = root + "index.html?suche=" + encodeURIComponent(search.value);
     });
     return c;
+  }
+
+  function loadScripts(list) {
+    const [first, ...rest] = list; if (!first) return;
+    const sc = document.createElement("script"); sc.src = first;
+    sc.onload = () => loadScripts(rest);
+    sc.onerror = () => { const chip = document.querySelector(".shellbar__storage"); if (chip) { chip.dataset.state = "offline"; chip.title = "Team-Speicher nicht erreichbar"; } };
+    document.head.appendChild(sc);
+  }
+  /* Anzeige des Speicherorts in der Kopfleiste; team.js ergänzt den Sync-Status */
+  function updateStorageChip(state) {
+    const chip = document.querySelector(".shellbar__storage"); if (!chip) return;
+    const team = storageMode() === "team";
+    if (state) chip.dataset.state = state;
+    const st = chip.dataset.state || "";
+    const label = team ? { pending: "Team · wird gespeichert", offline: "Team · offline", error: "Team · nicht gespeichert" }[st] || "Team" : "Nur dieser Browser";
+    chip.innerHTML = icon(team ? (st === "offline" || st === "error" ? "cloud-off" : "cloud") : "hard-drive") + `<span>${label}</span>`;
+    chip.title = team ? "Speicherort: Team-Speicher (für alle sichtbar)" : "Speicherort: nur dieser Browser";
   }
 
   /* Hilfsfunktion: Ziel-URL einer Kachel */
@@ -259,5 +334,6 @@
   }
 
   window.FLP = { icon, esc, customer, allTiles, findTile, initShell, toast, dialog, assistant, tileHref,
-    saveCustomer, resetCustomer, isCustomized, isBaseCustomer, customerIds, setActiveCustomer, effectiveConfig, storageUsage };
+    saveCustomer, resetCustomer, isCustomized, isBaseCustomer, customerIds, setActiveCustomer, effectiveConfig, storageUsage,
+    teamEnabled, storageMode, setStorageMode, modeChosen, saveTeamCache, localDraft, updateStorageChip, readJson, config: CFG };
 })();

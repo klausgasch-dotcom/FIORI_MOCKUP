@@ -330,3 +330,14 @@ button { font-family: inherit; }
 .rte__area td:empty::after, .rte__area th:empty::after { content: "\200b"; }
 .rte__status { padding: .375rem 1rem; border-top: 1px solid var(--border-light); font-size: .75rem; color: var(--text-muted); }
 .page-meta { font-size: .75rem; color: var(--text-muted); margin-top: 1.5rem; }
+
+/* Speicherort-Anzeige in der Kopfleiste */
+.shellbar__storage { display: inline-flex; align-items: center; gap: .375rem; height: 2rem; padding: 0 .625rem; border: 1px solid var(--border-light); border-radius: 1rem; background: transparent; color: var(--text-muted); font-size: .75rem; cursor: pointer; white-space: nowrap; }
+.shellbar__storage:hover { background: var(--hover); }
+.shellbar__storage .icon { width: .9375rem; height: .9375rem; color: var(--good); }
+.shellbar__storage[data-state="pending"] .icon { color: var(--critical); }
+.shellbar__storage[data-state="offline"] .icon, .shellbar__storage[data-state="error"] .icon { color: var(--error); }
+.storage-menu { width: 22rem; }
+.storage-menu .menu-item small { display: block; color: var(--text-muted); font-weight: 400; }
+.storage-menu__status { padding: .5rem 1rem; font-size: .75rem; color: var(--text-muted); border-top: 1px solid var(--border-light); margin-top: .25rem; }
+@media (max-width: 64rem) { .shellbar__storage span { display: none; } }

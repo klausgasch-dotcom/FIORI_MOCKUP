@@ -98,12 +98,14 @@
     $editbar.hidden = !editing;
     if (editing) {
       $editbar.innerHTML = `
-        <span class="editbar__text">${icon("pencil")}<span><b>Bearbeitungsmodus</b> – Änderungen werden in diesem Browser gespeichert${FLP.isCustomized(c.id) ? " (abweichend von der Konfigurationsdatei)" : ""}.</span></span>
+        <span class="editbar__text">${icon("pencil")}<span><b>Bearbeitungsmodus</b> – ${FLP.storageMode() === "team" && FLP.modeChosen()
+          ? "Änderungen werden im Team-Speicher gespeichert und sind für alle sichtbar"
+          : "Änderungen werden in diesem Browser gespeichert" + (FLP.isCustomized(c.id) ? " (abweichend von der Konfigurationsdatei)" : "")}.</span></span>
         <button class="btn btn--ghost" data-eact="customer">${icon("landmark")} Kunde &amp; System</button>
         <button class="btn btn--ghost" data-eact="newcustomer">${icon("plus")} Neuer Kunde</button>
         <button class="btn btn--ghost" data-eact="export">${icon("download")} Exportieren</button>
         <button class="btn btn--ghost" data-eact="import">${icon("upload")} Importieren</button>
-        <button class="btn btn--ghost" data-eact="reset" ${FLP.isCustomized(c.id) ? "" : "disabled"}>${icon("rotate-ccw")} ${FLP.isBaseCustomer(c.id) ? "Zurücksetzen" : "Kunde löschen"}</button>
+        <button class="btn btn--ghost" data-eact="reset" ${FLP.isCustomized(c.id) ? "" : "disabled"} ${FLP.storageMode() === "team" && FLP.modeChosen() && FLP.isBaseCustomer(c.id) ? "hidden" : ""}>${icon("rotate-ccw")} ${FLP.isBaseCustomer(c.id) ? "Zurücksetzen" : "Kunde löschen"}</button>
         <button class="btn btn--emph" data-eact="done">Fertig</button>`;
     }
 
@@ -455,5 +457,6 @@
   });
 
   window.addEventListener("hashchange", render);
+  window.addEventListener("flp:storagemode", render);
   render();
 })();

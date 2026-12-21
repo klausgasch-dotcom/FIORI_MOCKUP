@@ -35,6 +35,15 @@
 window.FLP_CONFIG = {
   activeCustomer: "musterwerke",
 
+  /* Team-Speicher (Supabase): gemeinsamer Stand für alle. Der Schlüssel ist ein
+     öffentlicher "publishable key"; Schreibrechte regeln die Zugriffsregeln in
+     Supabase (nur freigegebene E-Mail-Adressen, siehe supabase/README.md).
+     Entfernen, um nur im Browser zu speichern. */
+  teamStorage: {
+    url: "https://lrfpotdqfqefkmmzmzfe.supabase.co",
+    key: "sb_publishable_LjIMJrF8oe0K5dOHlxPRpA_pYGu6Jkw"
+  },
+
   customers: {
     /* ---------------------------------------------------------- */
     musterwerke: {

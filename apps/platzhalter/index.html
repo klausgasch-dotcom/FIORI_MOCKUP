@@ -29,6 +29,7 @@
     const labels = { idee: "Idee", mockup: "Mock-up", mvp: "MVP", live: "Live" };
     const $app = document.getElementById("app");
     let editor = null;
+    window.FLP_BUSY = () => !!editor?.isDirty();
 
     const page = () => FLP.customer().pages?.[tileId];
 
@@ -114,6 +115,7 @@
       if (a === "delete") FLP.dialog({ title: "Inhalt löschen", html: "<p>Den Inhalt dieser Seite löschen? Die Kachel zeigt danach wieder den Platzhalter.</p>",
         buttons: [{ text: "Löschen", onPress: () => { const c = FLP.customer(); delete c.pages[tileId]; FLP.saveCustomer(c); FLP.toast("Inhalt gelöscht"); renderView(); } }, { text: "Abbrechen" }] });
     });
+    window.addEventListener("flp:teamcache", () => { if (!editor) renderView(); }); // Bild-URLs nach Upload übernehmen
     window.addEventListener("beforeunload", (e) => { if (editor?.isDirty()) { e.preventDefault(); e.returnValue = ""; } });
     document.addEventListener("keydown", (e) => { if (editor && (e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); save(); } });
 
