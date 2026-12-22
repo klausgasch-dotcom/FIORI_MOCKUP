@@ -37,6 +37,7 @@ $$;
 
 revoke all on function public.flp_is_editor() from public;
 revoke all on function public.flp_can_sign_in(text) from public;
+revoke all on function public.flp_is_editor() from anon;
 grant execute on function public.flp_is_editor() to authenticated;
 grant execute on function public.flp_can_sign_in(text) to anon, authenticated;
 
@@ -78,3 +79,42 @@ on conflict (id) do update set public = true, file_size_limit = excluded.file_si
 create policy "flp-images hochladen" on storage.objects for insert to authenticated with check (bucket_id = 'flp-images' and (select public.flp_is_editor()));
 create policy "flp-images auflisten" on storage.objects for select to authenticated using (bucket_id = 'flp-images' and (select public.flp_is_editor()));
 create policy "flp-images loeschen" on storage.objects for delete to authenticated using (bucket_id = 'flp-images' and (select public.flp_is_editor()));
+
+-- Team-Verwaltung in der App (Migration "flp_editor_management")
+alter table public.flp_editors add column if not exists added_by text;
+
+create or replace function public.flp_list_editors()
+returns table (email text, added_at timestamptz, added_by text)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.flp_is_editor() then raise exception 'Keine Berechtigung' using errcode = '42501'; end if;
+  return query select e.email, e.added_at, e.added_by from public.flp_editors e order by e.email;
+end;
+$$;
+
+create or replace function public.flp_add_editor(p_email text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v text := lower(trim(p_email));
+begin
+  if not public.flp_is_editor() then raise exception 'Keine Berechtigung' using errcode = '42501'; end if;
+  if v !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or char_length(v) > 254 then raise exception 'Ungültige E-Mail-Adresse' using errcode = '22023'; end if;
+  insert into public.flp_editors(email, added_by) values (v, lower(auth.jwt() ->> 'email')) on conflict (email) do nothing;
+end;
+$$;
+
+create or replace function public.flp_remove_editor(p_email text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v text := lower(trim(p_email));
+begin
+  if not public.flp_is_editor() then raise exception 'Keine Berechtigung' using errcode = '42501'; end if;
+  if v = lower(auth.jwt() ->> 'email') then raise exception 'Die eigene Adresse kann nicht entfernt werden' using errcode = '22023'; end if;
+  delete from public.flp_editors where email = v;
+end;
+$$;
+
+revoke all on function public.flp_list_editors() from public, anon;
+revoke all on function public.flp_add_editor(text) from public, anon;
+revoke all on function public.flp_remove_editor(text) from public, anon;
+grant execute on function public.flp_list_editors() to authenticated;
+grant execute on function public.flp_add_editor(text) to authenticated;
+grant execute on function public.flp_remove_editor(text) to authenticated;

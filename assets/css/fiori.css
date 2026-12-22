@@ -341,3 +341,5 @@ button { font-family: inherit; }
 .storage-menu .menu-item small { display: block; color: var(--text-muted); font-weight: 400; }
 .storage-menu__status { padding: .5rem 1rem; font-size: .75rem; color: var(--text-muted); border-top: 1px solid var(--border-light); margin-top: .25rem; }
 @media (max-width: 64rem) { .shellbar__storage span { display: none; } }
+.team-add { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.team-add .input { flex: 1 1 16rem; min-width: 0; }

@@ -60,7 +60,8 @@ Oben in der Kopfleiste zeigt ein Symbol, wohin gespeichert wird:
   sich später in den Team-Speicher übernehmen.
 
 Beim ersten Speichern wird gefragt, welcher Ort gelten soll; danach jederzeit über das Symbol
-wechselbar. Einrichtung, Freigabe von Bearbeitern und Sicherung: [`supabase/README.md`](supabase/README.md).
+wechselbar. Wer im Team ist, verwaltet das Team selbst: Speicher-Symbol → **Team verwalten**
+(E-Mail hinzufügen, einladen, entfernen). Einrichtung und Sicherung: [`supabase/README.md`](supabase/README.md).
 
 ### Eigene Inhaltsseiten (Light-Editor)
 

@@ -276,6 +276,7 @@
       ${draft ? `<button class="menu-item" data-m="publish">${icon("cloud-upload")}<span>Entwurf veröffentlichen<small>Browser-Entwurf von „${esc(c.name)}“ in den Team-Speicher übernehmen</small></span></button>` : ""}
       ${session
         ? `<div class="menu-label">Angemeldet als ${esc(session.user.email)}${isEditor ? "" : " – keine Schreibrechte"}</div>
+           ${isEditor ? `<button class="menu-item" data-m="members">${icon("users")}<span>Team verwalten<small>Bearbeiter per E-Mail hinzufügen oder entfernen</small></span></button>` : ""}
            <button class="menu-item" data-m="logout">${icon("log-out")}Abmelden</button>`
         : `<button class="menu-item" data-m="login">${icon("log-in")}<span>Anmelden<small>Zum Bearbeiten des Team-Speichers</small></span></button>`}
       <div class="storage-menu__status">${pendingIds().length ? `${pendingIds().length} Kundenprofil(e) mit noch nicht übertragenen Änderungen` : lastSync ? `Synchronisiert ${lastSync.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}` : "Noch nicht synchronisiert"}</div>`;
@@ -295,9 +296,85 @@
       }
       if (m === "publish") publishDraft(c.id);
       if (m === "login") askLogin();
+      if (m === "members") openTeamDialog();
       if (m === "logout") { await sb.auth.signOut(); toast("Abgemeldet"); }
     });
     setTimeout(() => document.addEventListener("click", function h(ev) { if (!pop.contains(ev.target) && !anchor.contains(ev.target)) { pop.remove(); document.removeEventListener("click", h); } }), 0);
+  }
+
+  /* ---------- Team verwalten ---------- */
+  function openTeamDialog() {
+    if (!session || !isEditor) { askLogin("Zum Verwalten des Teams bitte anmelden."); return; }
+    const me = session.user.email.toLowerCase();
+    const appUrl = location.protocol.startsWith("http") ? location.origin + location.pathname.replace(/apps\/.*$/, "") : "";
+    dialog({
+      title: "Team verwalten",
+      wide: true,
+      html: `
+        <p style="margin-top:0">Personen im Team dürfen Kacheln, Kundenprofile und Inhaltsseiten im Team-Speicher bearbeiten.
+          Lesen kann jeder, der das Launchpad öffnet.</p>
+        <form class="team-add" onsubmit="return false">
+          <input class="input" type="email" name="email" placeholder="vorname.nachname@firma.de" autocomplete="off" aria-label="E-Mail-Adresse">
+          <label class="check"><input type="checkbox" name="invite" checked> Einladung per E-Mail senden</label>
+          <button class="btn btn--emph" data-t="add">${icon("plus")} Hinzufügen</button>
+        </form>
+        <div class="field-error" data-err hidden></div>
+        <div class="table-wrap" style="margin-top:1rem"><table class="table">
+          <thead><tr><th>E-Mail</th><th>Hinzugefügt</th><th></th></tr></thead>
+          <tbody data-list><tr><td colspan="3" style="color:var(--text-muted)">Wird geladen …</td></tr></tbody>
+        </table></div>
+        <p style="color:var(--text-muted);font-size:.8125rem">Die Einladung ist eine Anmelde-E-Mail mit Link zum Launchpad${appUrl ? ` (${esc(appUrl)})` : ""}.
+          Der kostenlose E-Mail-Versand von Supabase erlaubt nur wenige E-Mails pro Stunde – alternativ den Link selbst weitergeben;
+          die Person meldet sich dann über „Team → Anmelden“ an.</p>`,
+      onOpen: (el) => {
+        const list = el.querySelector("[data-list]");
+        const err = el.querySelector("[data-err]");
+        const fail = (m) => { err.textContent = m; err.hidden = !m; };
+        async function load() {
+          const { data, error } = await sb.rpc("flp_list_editors");
+          if (error) { list.innerHTML = `<tr><td colspan="3">${esc(error.message)}</td></tr>`; return; }
+          list.innerHTML = data.map((r) => `
+            <tr style="cursor:default"><td><b>${esc(r.email)}</b>${r.email === me ? ' <span class="tag tag--info">Du</span>' : ""}</td>
+              <td>${new Date(r.added_at).toLocaleDateString("de-DE")}${r.added_by ? `<span class="table__sub">von ${esc(r.added_by)}</span>` : ""}</td>
+              <td style="text-align:right;white-space:nowrap">
+                <button class="btn btn--ghost" data-t="invite" data-e="${esc(r.email)}" title="Anmelde-E-Mail senden">${icon("mail")}</button>
+                ${r.email === me ? "" : `<button class="btn btn--ghost" data-t="remove" data-e="${esc(r.email)}" title="Aus dem Team entfernen">${icon("trash-2")}</button>`}
+              </td></tr>`).join("");
+        }
+        async function invite(email) {
+          const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: appUrl ? appUrl + "index.html" : undefined, shouldCreateUser: true } });
+          if (error) { fail("Einladung konnte nicht gesendet werden: " + error.message); return false; }
+          toast("Einladung an " + email + " gesendet"); return true;
+        }
+        el.addEventListener("click", async (e) => {
+          const b = e.target.closest("[data-t]"); if (!b) return;
+          fail("");
+          if (b.dataset.t === "add") {
+            const inp = el.querySelector('[name="email"]');
+            const email = inp.value.trim().toLowerCase();
+            if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { fail("Bitte eine gültige E-Mail-Adresse eingeben."); inp.focus(); return; }
+            b.disabled = true;
+            const { error } = await sb.rpc("flp_add_editor", { p_email: email });
+            b.disabled = false;
+            if (error) { fail(error.message); return; }
+            inp.value = "";
+            toast(email + " zum Team hinzugefügt");
+            if (el.querySelector('[name="invite"]').checked) await invite(email);
+            load();
+          }
+          if (b.dataset.t === "invite") { b.disabled = true; await invite(b.dataset.e); b.disabled = false; }
+          if (b.dataset.t === "remove") {
+            if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.innerHTML = "Wirklich entfernen?"; b.classList.add("btn--reject"); return; }
+            const { error } = await sb.rpc("flp_remove_editor", { p_email: b.dataset.e });
+            if (error) { fail(error.message); return; }
+            toast(b.dataset.e + " entfernt"); load();
+          }
+        });
+        el.querySelector('[name="email"]').addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); el.querySelector('[data-t="add"]').click(); } });
+        load();
+      },
+      buttons: [{ text: "Schließen" }]
+    });
   }
 
   function publishDraft(id) {
@@ -317,7 +394,7 @@
   }
 
   /* ---------- Start ---------- */
-  FLP.team = { push, pull, openMenu, deleteCustomer, askLogin, uploadDataUrl, client: sb, get session() { return session; }, get isEditor() { return isEditor; } };
+  FLP.team = { push, pull, openMenu, openTeamDialog, deleteCustomer, askLogin, uploadDataUrl, client: sb, get session() { return session; }, get isEditor() { return isEditor; } };
 
   sb.auth.onAuthStateChange((event, s) => {
     setTimeout(async () => {

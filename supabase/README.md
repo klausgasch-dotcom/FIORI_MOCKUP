@@ -16,7 +16,11 @@ E-Mail in `flp_editors` steht. Gleichzeitige Änderungen werden über die Versio
 
 ## Bearbeiter freigeben / entfernen
 
-Im Supabase-Dashboard → SQL Editor:
+**In der App:** angemeldet über das Speicher-Symbol in der Kopfleiste → **Team verwalten**.
+Dort E-Mail-Adressen hinzufügen (optional mit Einladungs-E-Mail), erneut einladen oder entfernen.
+Jedes Teammitglied kann das; die eigene Adresse lässt sich nicht entfernen.
+
+**Per SQL** (z. B. falls niemand mehr Zugriff hat) im Supabase-Dashboard → SQL Editor:
 
 ```sql
 insert into public.flp_editors(email) values ('vorname.nachname@firma.de');
